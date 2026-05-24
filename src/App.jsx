@@ -18,6 +18,7 @@ import {
   ChevronRight 
 } from 'lucide-react';
 import { Connection, PublicKey } from '@solana/web3.js';
+import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
 
 // Pre-defined Agent Info
 const AGENT_TEMPLATES = [
@@ -70,7 +71,7 @@ export default function App() {
   const [isDeploying, setIsDeploying] = useState(false);
   const [logs, setLogs] = useState([
     { id: 1, time: '10:48:02', text: 'SYSTEM STABLE: Lag-free vector rendering active.', type: 'system' },
-    { id: 2, time: '10:48:05', text: 'DEPLOYED: 5 autonomous AI agents activated on Base network.', type: 'system' },
+    { id: 2, time: '10:48:05', text: 'DEPLOYED: 5 autonomous AI agents activated on Solana network.', type: 'system' },
     { id: 3, time: '10:48:10', text: 'TREASURY: Fee routing hooks configured (50/30/20 split).', type: 'system' }
   ]);
 
@@ -565,7 +566,7 @@ export default function App() {
       });
 
       addLog(`DEPLOYED: Headless MPC wallet created for ${customAgent.name}...`, 'system');
-      addLog(`ADDRESS: Contract active on Base network.`, 'system');
+      addLog(`ADDRESS: Contract active on Solana network.`, 'system');
 
       setNewAgentName('');
       setNewAgentPrompt('');
@@ -606,12 +607,15 @@ export default function App() {
             </h1>
             <p className="text-xs text-zinc-500 font-bold uppercase tracking-widest flex items-center gap-1">
               <span className="inline-block w-2 h-2 rounded-full bg-neon-green animate-ping" />
-              Base Network / Zero-Render Matrix
+              Solana Network / Zero-Render Matrix
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+          {/* Solana Wallet Adapter Connect Button */}
+          <WalletMultiButton className="!border-2 !border-neon-cyan !bg-zinc-900 !text-white hover:!border-neon-cyan/80 hover:!bg-neon-cyan/10 !font-mono !text-xs !font-black !uppercase !tracking-wider !transition-all !duration-200 !cursor-pointer !h-auto !py-2 !px-4 !rounded-none" />
+
           {/* Action Simulation Toggles */}
           <button 
             onClick={() => setSimulationActive(!simulationActive)}
@@ -742,7 +746,7 @@ export default function App() {
                 <Terminal className="w-3.5 h-3.5 text-neon-cyan animate-pulse" />
                 Live Telemetry Loop Feed
               </span>
-              <span className="text-zinc-600">Base Network Logs</span>
+              <span className="text-zinc-600">Solana Network Logs</span>
             </div>
             
             <div className="overflow-y-auto flex-grow flex flex-col gap-1 pr-1 text-[11px]">
@@ -874,7 +878,7 @@ export default function App() {
                 </span>
               </div>
 
-              {/* Base Yield Claim */}
+              {/* Solana Yield Claim */}
               <div className="flex items-center justify-between">
                 <span className="text-xs text-zinc-500 uppercase font-black">Daily Yield</span>
                 <span className="text-white text-xs font-black">
@@ -980,7 +984,7 @@ export default function App() {
                 ) : (
                   <>
                     <Zap className="w-3.5 h-3.5 fill-current" />
-                    DEPLOY WALLET TO BASE
+                    DEPLOY WALLET TO SOLANA
                   </>
                 )}
               </button>

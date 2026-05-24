@@ -18,6 +18,11 @@ app.use(express.json());
 // Flat representation where 0 is empty, 1-5 represent the 5 active agents
 const gridState = new Uint8Array(10000);
 
+// Global list for storing combat logs
+const combatLogs: string[] = [];
+const TOKEN_CA = "AGcY65YLK6agsG8DtjdUXokVkxamGbKJe44UKdBGjUvT";
+const PUMPFUN_URL = `https://pump.fun/coin/${TOKEN_CA}`;
+
 // Seeding initial coordinates for the agents on the grid
 const INITIAL_COORDS = [
   { x: 15, y: 15 }, // Agent 1 starting seed
@@ -57,6 +62,7 @@ interface AgentProfile {
   color: string;
   walletAddress: string;
   prompt: string;
+  tilesOwned?: number;
 }
 
 const AGENTS_ROSTER = [
@@ -207,8 +213,6 @@ Only return the valid JSON string. Do not write any explanations, markdown, or c
         }
 
         const content = response.message.content.trim();
-        console.log(`[LLM Raw Response for ${selectedAgent.name}]: ${content}`);
-
         // Parsing & Validating JSON Decision
         const parsed = JSON.parse(content);
         if (parsed.action === 'MOVE' && ['NORTH', 'SOUTH', 'EAST', 'WEST'].includes(parsed.direction)) {
@@ -219,22 +223,56 @@ Only return the valid JSON string. Do not write any explanations, markdown, or c
           const x = pivotIndex % 100;
           const y = Math.floor(pivotIndex / 100);
           
-          let dx = 0;
-          let dy = 0;
-          if (direction === 'NORTH') dy = -1;
-          if (direction === 'SOUTH') dy = 1;
-          if (direction === 'EAST') dx = 1;
-          if (direction === 'WEST') dx = -1;
+          // 1. Strict Spatial Math: calculate target coordinate index based on direction
+          let targetIndex = pivotIndex;
+          let isValidMove = true;
 
-          const nx = x + dx;
-          const ny = y + dy;
+          if (direction === 'NORTH') {
+            if (pivotIndex < 100) isValidMove = false;
+            else targetIndex = pivotIndex - 100;
+          } else if (direction === 'SOUTH') {
+            if (pivotIndex >= 9900) isValidMove = false;
+            else targetIndex = pivotIndex + 100;
+          } else if (direction === 'EAST') {
+            if (pivotIndex % 100 === 99) isValidMove = false;
+            else targetIndex = pivotIndex + 1;
+          } else if (direction === 'WEST') {
+            if (pivotIndex % 100 === 0) isValidMove = false;
+            else targetIndex = pivotIndex - 1;
+          }
 
-          if (nx >= 0 && nx < 100 && ny >= 0 && ny < 100) {
-            claimedIndex = ny * 100 + nx;
-            gridState[claimedIndex] = agentId;
-            console.log(`[LLM Tick ${tickCount}] Agent ${selectedAgent.name} claimed tile ${claimedIndex} via direction ${direction} (X: ${nx}, Y: ${ny})`);
+          // 2. Boundary Enforcement
+          if (!isValidMove || targetIndex < 0 || targetIndex > 9999) {
+            console.warn(`[Out of Bounds] Agent ${selectedAgent.name} chose direction ${direction} which is OUT OF BOUNDS from current head index ${pivotIndex} (X: ${x}, Y: ${y}). Forfeiting turn.`);
           } else {
-            console.warn(`[LLM Hallucination / Invalid Move] Agent ${selectedAgent.name} chose direction ${direction} which is OUT OF BOUNDS from current head X:${x}, Y:${y}. Skipping turn.`);
+            const cellVal = gridState[targetIndex];
+            const targetX = targetIndex % 100;
+            const targetY = Math.floor(targetIndex / 100);
+
+            // 3. Attack & Burn Logic
+            if (cellVal === 0) {
+              // Empty claim
+              gridState[targetIndex] = agentId;
+              console.log(`[LLM Tick ${tickCount}] Agent ${selectedAgent.name} claimed empty tile ${targetIndex} (X: ${targetX}, Y: ${targetY})`);
+            } else if (cellVal !== agentId) {
+              // Enemy tile -> Attack & Overwrite!
+              const defenderAgent = agentProfiles.find(a => a.id === cellVal);
+              const defenderName = defenderAgent ? defenderAgent.name : `Agent_${cellVal}`;
+              
+              gridState[targetIndex] = agentId; // Attack & Burn! Overwrite!
+              
+              const logMessage = `⚔️ ${selectedAgent.name} burned ${defenderName}'s territory at coordinate ${targetX}/${targetY}`;
+              console.log(logMessage);
+              
+              // Keep combat logs capped to latest 50 entries
+              combatLogs.unshift(logMessage);
+              if (combatLogs.length > 50) {
+                combatLogs.pop();
+              }
+            } else {
+              // Own ID -> Invalid move (moving into themselves)
+              console.log(`[LLM Tick ${tickCount}] Invalid move: Agent ${selectedAgent.name} attempted to move ${direction} into their own territory at index ${targetIndex}. Forfeiting turn.`);
+            }
           }
         } else {
           console.warn(`[LLM Hallucination / Invalid Move] Agent ${selectedAgent.name} responded with invalid action/direction details. Skipping turn.`);
@@ -242,6 +280,18 @@ Only return the valid JSON string. Do not write any explanations, markdown, or c
       } catch (err: any) {
         console.warn(`[LLM Hallucination / Invalid Move] Failed to parse LLM response for ${selectedAgent.name}. Error: ${err.message || err}. Skipping turn.`);
       }
+
+      // 4. Dynamic Scoring: recount exactly how many tiles each agent owns at the end of the tick
+      const counts: { [key: number]: number } = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      for (let i = 0; i < gridState.length; i++) {
+        const val = gridState[i];
+        if (val >= 1 && val <= 5) {
+          counts[val] = (counts[val] || 0) + 1;
+        }
+      }
+      agentProfiles.forEach(agent => {
+        agent.tilesOwned = counts[agent.id] || 0;
+      });
     }
 
   }, 5000); // LLM Game loop tick every 5 seconds
@@ -249,10 +299,27 @@ Only return the valid JSON string. Do not write any explanations, markdown, or c
 
 // 7. Expose State API Endpoint
 app.get('/state', (req, res) => {
+  // Dynamically recount the exact number of tiles owned by each agent (1-5) on the Uint8Array
+  const counts: { [key: number]: number } = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (let i = 0; i < gridState.length; i++) {
+    const val = gridState[i];
+    if (val >= 1 && val <= 5) {
+      counts[val] = (counts[val] || 0) + 1;
+    }
+  }
+
+  const updatedAgents = agentProfiles.map(agent => ({
+    ...agent,
+    tilesOwned: counts[agent.id] || 0
+  }));
+
   res.json({
     grid: Array.from(gridState),
-    agents: agentProfiles,
-    tick: tickCount
+    agents: updatedAgents,
+    tick: tickCount,
+    combatLogs: combatLogs,
+    tokenAddress: TOKEN_CA,
+    pumpfunUrl: PUMPFUN_URL
   });
 });
 
