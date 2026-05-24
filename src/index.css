@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+@theme {
+  --font-mono: "Courier New", Courier, monospace, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas;
+
+  --color-bg-base: #08090c;
+  --color-bg-card: #101216;
+  --color-bg-grid: #16181f;
+  
+  --color-neon-green: #39ff14;
+  --color-neon-cyan: #00f0ff;
+  --color-neon-magenta: #ff00ff;
+  --color-neon-purple: #b500ff;
+  --color-neon-orange: #ff5f1f;
+  --color-neon-crimson: #ff0055;
+  --color-neon-yellow: #fffb00;
+
+  --animate-scanline: scanline 8s linear infinite;
+  --animate-pulse-fast: pulse-fast 1s infinite alternate;
+  --animate-pulse-yield: pulse-yield 2s infinite ease-in-out;
+}
+
+@keyframes scanline {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+
+@keyframes pulse-fast {
+  0% { opacity: 0.3; }
+  100% { opacity: 0.8; }
+}
+
+@keyframes pulse-yield {
+  0%, 100% { opacity: 0.15; transform: scale(0.96); }
+  50% { opacity: 0.35; transform: scale(1.04); }
+}
+
+/* Custom Brutalist Styling */
+body {
+  background-color: var(--color-bg-base);
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  overflow-x: hidden;
+  margin: 0;
+}
+
+/* Retro CRT scanline effect */
+.crt-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: linear-gradient(
+    rgba(18, 16, 16, 0) 50%, 
+    rgba(0, 0, 0, 0.25) 50%
+  ), linear-gradient(
+    90deg,
+    rgba(255, 0, 0, 0.06),
+    rgba(0, 255, 0, 0.02),
+    rgba(0, 0, 255, 0.06)
+  );
+  background-size: 100% 4px, 6px 100%;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.crt-scanline {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  pointer-events: none;
+  animation: var(--animate-scanline);
+  z-index: 9999;
+}
+
+/* Glitch text effect on hover */
+.glitch-text:hover {
+  text-shadow: 
+    -2px 0 var(--color-neon-cyan), 
+    2px 0 var(--color-neon-magenta);
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-bg-base);
+}
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border: 1px solid #3f3f46;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-neon-cyan);
+}
+
+/* Custom grid outline classes */
+.brutalist-border {
+  border: 2px solid #27272a;
+}
+.brutalist-border-accent {
+  border: 2px solid var(--color-neon-cyan);
+}
+.brutalist-card {
+  background-color: var(--color-bg-card);
+  border: 2px solid #27272a;
+}
